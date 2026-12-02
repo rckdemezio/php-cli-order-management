@@ -62,7 +62,49 @@ do {
             return true;
         })(),
 
-        '4', '5', '6' => (function (): bool {
+        '4' => (function () use (&$pedidos): bool {
+            $id = solicitarId();
+
+            if ($id === null) {
+                echo "\nEntrada encerrada (EOF) durante o cancelamento.\n";
+                return false;
+            }
+
+            if ($id === false) {
+                return true;
+            }
+
+            if (cancelarPedido($pedidos, $id)) {
+                echo "\nPedido #{$id} cancelado com sucesso.\n";
+            } else {
+                echo "\nNão foi possível cancelar o pedido #{$id} (verifique se existe e está pendente).\n";
+            }
+
+            return true;
+        })(),
+
+        '5' => (function () use (&$pedidos): bool {
+            $id = solicitarId();
+
+            if ($id === null) {
+                echo "\nEntrada encerrada (EOF) durante a finalização.\n";
+                return false;
+            }
+
+            if ($id === false) {
+                return true;
+            }
+
+            if (finalizarPedido($pedidos, $id)) {
+                echo "\nPedido #{$id} finalizado com sucesso.\n";
+            } else {
+                echo "\nNão foi possível finalizar o pedido #{$id} (verifique se existe e está pendente).\n";
+            }
+
+            return true;
+        })(),
+
+        '6' => (function (): bool {
             echo "\nOpção ainda não implementada neste commit.\n";
             return true;
         })(),

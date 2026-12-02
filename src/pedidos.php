@@ -99,6 +99,28 @@ function calcularTotalPedido(array $pedido): float
 }
 
 /**
+ * Atualiza o status de um pedido se ele existir e estiver com status 'pendente'.
+ *
+ * @param array<int, array<string, mixed>> $pedidos
+ */
+function alterarStatusPedido(array &$pedidos, int $id, string $novo_status): bool
+{
+    foreach($pedidos as &$pedido) {
+        if((int) ($pedido['id'] ?? 0) === $id) {
+            if(($pedido['status'] ?? '') !== 'pendente') {
+                return false;
+            }
+
+            $pedido['status'] = $novo_status;
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Busca um pedido pelo ID e retorna o array correspondente ou false se não encontrado.
  *
  * @param array<int, array<string, mixed>> $pedidos
@@ -251,6 +273,26 @@ function listarPedidos(array $pedidos): void
     foreach ($pedidos as $pedido) {
         imprimirPedido($pedido);
     }
+}
+
+/**
+ * Cancela um pedido pendente pelo ID.
+ *
+ * @param array<int, array<string, mixed>> $pedidos
+ */
+function cancelarPedido(array &$pedidos, int $id): bool
+{
+    return alterarStatusPedido($pedidos, $id, 'cancelado');
+}
+
+/**
+ * Finaliza um pedido pendente pelo ID.
+ *
+ * @param array<int, array<string, mixed>> $pedidos
+ */
+function finalizarPedido(array &$pedidos, int $id): bool
+{
+    return alterarStatusPedido($pedidos, $id, 'finalizado');
 }
 
 /**
