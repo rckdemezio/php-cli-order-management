@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 function message_error(string $msg): string
 {
     $prefix = "[-]ERROR: ";
 
-    return $prefix.=$msg . " Try again\n";
+    return $prefix .= $msg . " Try again\n";
 }
 
 /** Funções auxiliares */
@@ -30,7 +32,7 @@ function validarQuantidade(string $quantidade): int|false
 {
     $valor = filter_var(trim($quantidade), FILTER_VALIDATE_INT);
 
-    if($valor === false || $valor <= 0) {
+    if ($valor === false || $valor <= 0) {
         return false;
     }
 
@@ -64,14 +66,17 @@ function validarPreco(string $preco): float|false
  * Lendo uma linha do terminal removendo quebras de linha externas. Evitando chamada direta do readline.
  *
  * @param string $entrada
- * @return string
+ * @return string|false
  */
-function lerEntrada(string $entrada): string
+function lerEntrada(string $entrada): string|false
 {
-    echo $entrada;
+    if($entrada !== '') echo $entrada;
+
     $linha = fgets(STDIN);
 
-    return $linha === false ? '' : trim($linha);
+    if($linha === false) return false;
+
+    return trim($linha);
 }
 
 /**
@@ -87,42 +92,70 @@ function cadastrarPedido(array &$pedidos): void
     do {
         $cliente = lerEntrada("Nome do cliente: (Mín 3 caracteres.): ");
 
-        if(!validarCliente($cliente)) {
-            echo message_error('O nome do cliente de ter no mínimo 3 caracteres.');
+        if ($cliente === false) {
+            echo "\nEntrada encerrada antes de concluir o cadastro.\n";
+            return;
         }
 
-    } while(!validarCliente($cliente));
+        if (!validarCliente($cliente)) {
+            echo message_error('O nome do cliente deve ter no mínimo 3 caracteres.');
+        }
+    } while (!validarCliente($cliente));
 
     do {
-        $produto = trim(lerEntrada('Nome do Produto: '));
-        if($produto === '') {
+        $produto = lerEntrada('Nome do Produto: ');
+
+        if ($produto === false) {
+            echo "\nEntrada encerrada antes de concluir o cadastro.\n";
+            return;
+        }
+
+        if ($produto === '') {
             echo message_error('Produto não pode ser vazio.');
         }
-    } while($produto === '');
+    } while ($produto === '');
 
     do {
         $qtdEntrada = lerEntrada("Quantidade (inteiro maior que zero): ");
+
+        if ($qtdEntrada === false) {
+            echo "\nEntrada encerrada antes de concluir o cadastro.\n";
+            return;
+        }
+
         $quantidade = validarQuantidade($qtdEntrada);
 
-        if($quantidade === false) {
+        if ($quantidade === false) {
             echo message_error('Informe um número inteiro maior que zero.');
         }
-    } while($quantidade === false);
+    } while ($quantidade === false);
 
     do {
         $precoEntrada = lerEntrada("Preço unitário (ex: 150.00): ");
+
+        if ($precoEntrada === false) {
+            echo "\nEntrada encerrada antes de concluir o cadastro.\n";
+            return;
+        }
+
         $preco = validarPreco($precoEntrada);
+
         if ($preco === false) {
-            echo "Erro: informe um preço numérico maior que zero.\n";
+            echo message_error('Informe um preço numérico maior que zero.');
         }
     } while ($preco === false);
 
+    $proximoId = count($pedidos) > 0
+        ? max(array_column($pedidos, 'id')) + 1
+        : 1;
+
     $pedido = [
-        'id' => 1,
-        'cliente' => trim($cliente),
-        'produto' => $produto,
+        'id'         => $proximoId,
+        'cliente'    => $cliente,
+        'produto'    => $produto,
         'quantidade' => $quantidade,
-        'status'    => 'pendente',
+        'preco'      => $preco,
+        'status'     => 'pendente',
     ];
 
     $pedidos[] = $pedido;

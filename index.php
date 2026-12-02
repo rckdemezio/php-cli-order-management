@@ -13,6 +13,11 @@ do {
 
     $opcao = lerEntrada("Escolha uma opção: ");
 
+    if ($opcao === false) {
+        echo "\nFim da entrada (EOF) detectado. Encerrando o sistema...\n";
+        break;
+    }
+
     $continuar = match( $opcao ) {
         '1' => (function() use (&$pedidos): bool {
             cadastrarPedido($pedidos);
