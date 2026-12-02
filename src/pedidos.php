@@ -2,6 +2,27 @@
 
 declare(strict_types=1);
 
+enum StatusPedido: string
+{
+    case PENDENTE   = 'pendente';
+    case FINALIZADO = 'finalizado';
+    case CANCELADO  = 'cancelado';
+
+    public function label(): string
+    {
+        return match($this) {
+            self::PENDENTE => 'Pendente',
+            self::FINALIZADO => 'Finalizado',
+            self::CANCELADO => 'Cancelado',
+        };
+    }
+
+    public function podeAlterar(): bool
+    {
+        return $this === self::PENDENTE;
+    }
+}
+
 function message_error(string $msg): string
 {
     $prefix = "[-]ERROR: ";
@@ -103,20 +124,24 @@ function calcularTotalPedido(array $pedido): float
  *
  * @param array<int, array<string, mixed>> $pedidos
  */
-function alterarStatusPedido(array &$pedidos, int $id, string $novo_status): bool
+function alterarStatusPedido(array &$pedidos, int $id, StatusPedido $novo_status): bool
 {
-    foreach($pedidos as &$pedido) {
-        if((int) ($pedido['id'] ?? 0) === $id) {
-            if(($pedido['status'] ?? '') !== 'pendente') {
+    foreach ($pedidos as &$pedido) {
+        if ((int) ($pedido['id'] ?? 0) === $id) {
+            $status_atual = StatusPedido::tryFrom((string) ($pedido['status'] ?? ''));
+
+            if ($status_atual === null || !$status_atual->podeAlterar()) {
+                unset($pedido);
                 return false;
             }
 
-            $pedido['status'] = $novo_status;
-
+            $pedido['status'] = $novo_status->value;
+            unset($pedido);
             return true;
         }
     }
 
+    unset($pedido);
     return false;
 }
 
@@ -170,12 +195,15 @@ function solicitarId(): int|false|null
 {
     $entrada = lerEntrada("Informe o ID do pedido: ");
 
-    if($entrada === false) return null;
+    if ($entrada === false) {
+        return null;
+    }
 
     $id = filter_var($entrada, FILTER_VALIDATE_INT);
 
-    if($id === false || $id <= 0) {
-        echo message_error('Informe um ID numérico inteiro maior que zero');
+    if ($id === false || $id <= 0) {
+        echo message_error('Informe um ID numérico inteiro maior que zero.');
+        return false;
     }
 
     return $id;
@@ -253,7 +281,7 @@ function cadastrarPedido(array &$pedidos): void
         'produto'    => $produto,
         'quantidade' => $quantidade,
         'preco'      => $preco,
-        'status'     => 'pendente',
+        'status'     => StatusPedido::PENDENTE->value,
     ];
 
     $pedidos[] = $pedido;
@@ -282,7 +310,7 @@ function listarPedidos(array $pedidos): void
  */
 function cancelarPedido(array &$pedidos, int $id): bool
 {
-    return alterarStatusPedido($pedidos, $id, 'cancelado');
+    return alterarStatusPedido($pedidos, $id, StatusPedido::CANCELADO);
 }
 
 /**
@@ -292,7 +320,7 @@ function cancelarPedido(array &$pedidos, int $id): bool
  */
 function finalizarPedido(array &$pedidos, int $id): bool
 {
-    return alterarStatusPedido($pedidos, $id, 'finalizado');
+    return alterarStatusPedido($pedidos, $id, StatusPedido::FINALIZADO);
 }
 
 /**
@@ -309,25 +337,23 @@ function exibirRelatorio(array $pedidos): void
     $faturamento = 0.0;
     $valor_pendente = 0.0;
 
-    foreach($pedidos as $pedido) {
-        $status = (string) ($pedido['status'] ?? '');
-
+    foreach ($pedidos as $pedido) {
+        $status = StatusPedido::tryFrom((string) ($pedido['status'] ?? ''));
         $total = calcularTotalPedido($pedido);
 
-        match($status) {
-            'pendente' => (function() use (&$pendentes, &$valor_pendente, $total): void {
+        match ($status) {
+            StatusPedido::PENDENTE => (function () use (&$pendentes, &$valor_pendente, $total): void {
                 $pendentes++;
                 $valor_pendente += $total;
             })(),
-            'finalizado' => (function () use (&$finalizados, &$faturamento, $total): void {
+            StatusPedido::FINALIZADO => (function () use (&$finalizados, &$faturamento, $total): void {
                 $finalizados++;
                 $faturamento += $total;
             })(),
-            'cancelado' => (function () use (&$cancelados): void {
+            StatusPedido::CANCELADO => (function () use (&$cancelados): void {
                 $cancelados++;
             })(),
-
-            default => null,
+            null => null,
         };
     }
 
