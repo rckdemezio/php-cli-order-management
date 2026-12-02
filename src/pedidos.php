@@ -89,6 +89,77 @@ function gerarProximoId(array $pedidos, string|int $chave = 'id'): int
 }
 
 /**
+ * Calcula o valor total de um pedido (quantidade * preço).
+ *
+ * @param array<string, mixed> $pedido
+ */
+function calcularTotalPedido(array $pedido): float
+{
+    return (int) $pedido['quantidade'] * (float) $pedido['preco'];
+}
+
+/**
+ * Busca um pedido pelo ID e retorna o array correspondente ou false se não encontrado.
+ *
+ * @param array<int, array<string, mixed>> $pedidos
+ * @return array<string, mixed>|false
+ */
+function buscarPedido(array $pedidos, int $id): array|false
+{
+    foreach($pedidos as $pedido) {
+        if((int) ($pedido['id'] ?? 0) === $id) {
+            return $pedido;
+        }
+    }
+
+    return false;
+}
+
+
+/**
+ * Formata e exibe os dados de um único pedido no terminal.
+ *
+ * @param array<string, mixed> $pedido
+ */
+function imprimirPedido(array $pedido): void
+{
+    $total = calcularTotalPedido($pedido);
+
+    $precoFmt = number_format((float) $pedido['preco'], 2, ',', '.');
+    $totalFmt = number_format($total, 2, ',', '.');
+
+    echo sprintf(
+        "#%d | Cliente: %s | Produto: %s | Qtd: %d | Unit.: R$ %s | Total: R$ %s | Status: %s\n",
+        $pedido['id'],
+        $pedido['cliente'],
+        $pedido['produto'],
+        $pedido['quantidade'],
+        $precoFmt,
+        $totalFmt,
+        $pedido['status']
+    );
+}
+
+/**
+ * Solicita e valida um ID inteiro positivo ao usuário.
+ * Retorna o ID inteiro, false se inválido ou null em caso de EOF.
+ */
+function solicitarId(): int|false|null
+{
+    $entrada = lerEntrada("Informe o ID do pedido: ");
+
+    if($entrada === false) return null;
+
+    $id = filter_var($entrada, FILTER_VALIDATE_INT);
+
+    if($id === false || $id <= 0) {
+        echo message_error('Informe um ID numérico inteiro maior que zero');
+    }
+
+    return $id;
+}
+
+/**
  * Função responsável por cadastrar um pedido.
  *
  * @param array $pedidos
@@ -178,20 +249,7 @@ function listarPedidos(array $pedidos): void
     }
 
     foreach ($pedidos as $pedido) {
-        $total = (int) $pedido['quantidade'] * (float) $pedido['preco'];
-        $precoFmt = number_format((float) $pedido['preco'], 2, ',', '.');
-        $totalFmt = number_format($total, 2, ',', '.');
-
-        echo sprintf(
-            "#%d | Cliente: %s | Produto: %s | Qtd: %d | Unit.: R$ %s | Total: R$ %s | Status: %s\n",
-            $pedido['id'],
-            $pedido['cliente'],
-            $pedido['produto'],
-            $pedido['quantidade'],
-            $precoFmt,
-            $totalFmt,
-            $pedido['status']
-        );
+        imprimirPedido($pedido);
     }
 }
 
