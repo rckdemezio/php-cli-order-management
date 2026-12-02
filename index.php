@@ -24,6 +24,11 @@ do {
             return true;
         })(),
 
+        '2' => (function() use ($pedidos): bool {
+            listarPedidos($pedidos);
+            return true;
+        })(),
+
         '3', '4', '5', '6' => (function (): bool {
             echo "\nOpção ainda não implementada neste commit.\n";
             return true;

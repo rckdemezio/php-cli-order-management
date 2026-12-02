@@ -79,6 +79,15 @@ function lerEntrada(string $entrada): string|false
     return trim($linha);
 }
 
+function gerarProximoId(array $pedidos, string|int $chave = 'id'): int
+{
+    $ids = array_column($pedidos, $chave);
+
+    $proximoId = empty($ids) ? 1 : max($ids) + 1;
+
+    return $proximoId;
+}
+
 /**
  * Função responsável por cadastrar um pedido.
  *
@@ -145,12 +154,8 @@ function cadastrarPedido(array &$pedidos): void
         }
     } while ($preco === false);
 
-    $proximoId = count($pedidos) > 0
-        ? max(array_column($pedidos, 'id')) + 1
-        : 1;
-
     $pedido = [
-        'id'         => $proximoId,
+        'id'         => gerarProximoId($pedidos),
         'cliente'    => $cliente,
         'produto'    => $produto,
         'quantidade' => $quantidade,
@@ -161,6 +166,33 @@ function cadastrarPedido(array &$pedidos): void
     $pedidos[] = $pedido;
 
     echo "\nPedido #{$pedido['id']} cadastrado com sucesso!\n";
+}
+
+function listarPedidos(array $pedidos): void
+{
+    echo "\n--- Listar Pedidos ---\n";
+
+    if(empty($pedidos)) {
+        echo "\nNenhum pedido cadastrado.\n";
+        return;
+    }
+
+    foreach ($pedidos as $pedido) {
+        $total = (int) $pedido['quantidade'] * (float) $pedido['preco'];
+        $precoFmt = number_format((float) $pedido['preco'], 2, ',', '.');
+        $totalFmt = number_format($total, 2, ',', '.');
+
+        echo sprintf(
+            "#%d | Cliente: %s | Produto: %s | Qtd: %d | Unit.: R$ %s | Total: R$ %s | Status: %s\n",
+            $pedido['id'],
+            $pedido['cliente'],
+            $pedido['produto'],
+            $pedido['quantidade'],
+            $precoFmt,
+            $totalFmt,
+            $pedido['status']
+        );
+    }
 }
 
 /**
