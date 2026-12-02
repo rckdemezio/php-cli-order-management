@@ -1,7 +1,5 @@
 <?php
 
-$msg_error = '[-]ERROR: ';
-
 function message_error(string $msg): string
 {
     $prefix = "[-]ERROR: ";
