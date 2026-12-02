@@ -296,6 +296,51 @@ function finalizarPedido(array &$pedidos, int $id): bool
 }
 
 /**
+ * Exibe o resumo quantitativo e financeiro dos pedidos.
+ *
+ * @param array<int, array<string, mixed>> $pedidos
+ */
+function exibirRelatorio(array $pedidos): void
+{
+    $totalPedidos = count($pedidos);
+    $pendentes = 0;
+    $finalizados = 0;
+    $cancelados = 0;
+    $faturamento = 0.0;
+    $valor_pendente = 0.0;
+
+    foreach($pedidos as $pedido) {
+        $status = (string) ($pedido['status'] ?? '');
+
+        $total = calcularTotalPedido($pedido);
+
+        match($status) {
+            'pendente' => (function() use (&$pendentes, &$valor_pendente, $total): void {
+                $pendentes++;
+                $valor_pendente += $total;
+            })(),
+            'finalizado' => (function () use (&$finalizados, &$faturamento, $total): void {
+                $finalizados++;
+                $faturamento += $total;
+            })(),
+            'cancelado' => (function () use (&$cancelados): void {
+                $cancelados++;
+            })(),
+
+            default => null,
+        };
+    }
+
+    echo "\n===== RELATÓRIO DE PEDIDOS =====\n\n";
+    echo "Total de pedidos: {$totalPedidos}\n";
+    echo "Pedidos pendentes: {$pendentes}\n";
+    echo "Pedidos finalizados: {$finalizados}\n";
+    echo "Pedidos cancelados: {$cancelados}\n\n";
+    echo "Faturamento: R$ " . number_format($faturamento, 2, ',', '.') . "\n";
+    echo "Valor pendente: R$ " . number_format($valor_pendente, 2, ',', '.') . "\n";
+}
+
+/**
  * Exibe o menu principal do sistema.
  */
 function exibirMenu(): void

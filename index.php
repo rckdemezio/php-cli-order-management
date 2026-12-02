@@ -104,8 +104,8 @@ do {
             return true;
         })(),
 
-        '6' => (function (): bool {
-            echo "\nOpção ainda não implementada neste commit.\n";
+        '6' => (function () use ($pedidos): bool {
+            exibirRelatorio($pedidos);
             return true;
         })(),
 
