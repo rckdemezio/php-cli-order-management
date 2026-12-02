@@ -120,5 +120,3 @@ do {
         })(),
     };
 } while($continuar);
-
-exibirMenu();
