@@ -14,7 +14,7 @@ O sistema será desenvolvido incrementalmente, partindo da programação procedu
 
 ## Funcionalidades
 
-- [ ] Menu interativo
+- [x] Menu interativo
 - [ ] Cadastro de pedidos
 - [ ] Listagem de pedidos
 - [ ] Busca de pedidos por ID
