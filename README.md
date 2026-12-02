@@ -12,64 +12,10 @@ Este projeto tem como objetivo praticar e aprimorar os conhecimentos em PHP, ló
 
 O sistema será desenvolvido incrementalmente, partindo da programação procedural até conceitos mais avançados da linguagem.
 
-## Funcionalidades
+## Como executar
 
-- [x] Menu interativo
-- [ ] Cadastro de pedidos
-- [ ] Listagem de pedidos
-- [ ] Busca de pedidos por ID
-- [ ] Cancelamento de pedidos
-- [ ] Finalização de pedidos
-- [ ] Validação de dados
-- [ ] Geração de relatórios financeiros
-- [ ] Persistência de dados em JSON
+No terminal, a partir da raiz do projeto:
 
-## Regras de negócio
-
-- Cada pedido deve possuir um identificador único.
-- O nome do cliente deve possuir no mínimo três caracteres.
-- O nome do produto não pode ser vazio.
-- A quantidade deve ser um número inteiro maior que zero.
-- O preço unitário deve ser maior que zero.
-- Todo pedido deve ser cadastrado inicialmente como pendente.
-- Somente pedidos pendentes podem ser cancelados ou finalizados.
-- Apenas pedidos finalizados devem compor o faturamento.
-
-## Tecnologias
-
-- PHP 8.1+
-- PHP CLI
-- Git
-- GitHub
-- JSON (implementação futura)
-
-## Conceitos praticados
-
-- Funções
-- Arrays associativos
-- Estruturas condicionais
-- Estruturas de repetição
-- Tipagem estrita
-- Union Types
-- Passagem por referência
-- Validação de dados
-- Enums
-- Separação de responsabilidades
-- Tratamento de erros
-
-## Roadmap
-
-- [ ] Implementação procedural
-- [ ] Refatoração e organização do código
-- [ ] Implementação de Enums
-- [ ] Persistência de dados
-- [ ] Programação orientada a objetos
-- [ ] Composer e autoload PSR-4
-- [ ] Testes automatizados
-- [ ] Integração contínua com GitHub Actions
-
-## Status do projeto
-
-Em desenvolvimento.
-
-Projeto de caráter educacional, desenvolvido para consolidar os fundamentos do PHP e evoluir gradualmente na aplicação de boas práticas de desenvolvimento de software.
+```bash
+php index.php
+```
