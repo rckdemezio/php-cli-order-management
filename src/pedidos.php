@@ -33,6 +33,55 @@ function message_error(string $msg): string
 /** Funções auxiliares */
 
 /**
+ * Preenche uma coluna considerando a largura visual do texto.
+ * Não trunca informações: a tabela calcula as larguras previamente.
+ */
+function formatarColuna(
+    string $valor,
+    int $largura,
+    bool $alinharDireita = false
+): string {
+    $espacos = max(0, $largura - mb_strwidth($valor, 'UTF-8'));
+    $preenchimento = str_repeat(' ', $espacos);
+
+    return $alinharDireita
+        ? $preenchimento . $valor
+        : $valor . $preenchimento;
+}
+
+/**
+ * Monta uma linha horizontal com as larguras calculadas da tabela.
+ *
+ * @param int[] $larguras
+ */
+function montarDivisoria(array $larguras): string
+{
+    return '+' . implode('+', array_map(
+        fn (int $largura): string => str_repeat('-', $largura + 2),
+        $larguras
+    )) . "+\n";
+}
+
+/**
+ * Formata uma linha da tabela com as larguras de cada coluna.
+ * As colunas numéricas ficam alinhadas à direita.
+ *
+ * @param string[] $valores
+ * @param int[] $larguras
+ */
+function imprimirLinhaTabela(array $valores, array $larguras): void
+{
+    $colunas = [];
+
+    foreach ($valores as $indice => $valor) {
+        $alinharDireita = in_array($indice, [0, 3, 4, 5], true);
+        $colunas[] = formatarColuna($valor, $larguras[$indice], $alinharDireita);
+    }
+
+    echo '| ' . implode(' | ', $colunas) . " |\n";
+}
+
+/**
  * Valida nome do cliente evitando que ele digite um nome com menos de 3 caracteres
  *
  * @param string $cliente
@@ -251,34 +300,80 @@ function buscarPedido(array $pedidos, int $id): array|false
 
 
 /**
- * Formata e exibe os dados de um único pedido no terminal.
+ * Exibe os pedidos em uma tabela de colunas dinâmicas.
+ * A largura de cada coluna considera o cabeçalho e todos os registros.
+ *
+ * @param array<int, array<string, mixed>> $pedidos
+ */
+function imprimirTabelaPedidos(array $pedidos): void
+{
+    if ($pedidos === []) {
+        echo "Nenhum pedido cadastrado.\n";
+        return;
+    }
+
+    $cabecalho = ['ID', 'Cliente', 'Produto', 'Qtd.', 'Unitário', 'Total', 'Status'];
+    $linhas = [];
+
+    // Prepara os dados sem alterar os valores armazenados nos pedidos.
+    foreach ($pedidos as $pedido) {
+        $total = calcularTotalPedido($pedido);
+
+        if ($total === false) {
+            echo message_error('Não foi possível calcular o total do pedido.');
+            return;
+        }
+
+        $status = StatusPedido::tryFrom((string) ($pedido['status'] ?? ''));
+
+        $linhas[] = [
+            (string) $pedido['id'],
+            $pedido['cliente'],
+            $pedido['produto'],
+            (string) $pedido['quantidade'],
+            formatarMoeda($pedido['preco']),
+            formatarMoeda($total),
+            $status?->label() ?? 'Inválido',
+        ];
+    }
+
+    // Começa com as larguras dos títulos de cada coluna.
+    $larguras = array_map(
+        fn (string $titulo): int => mb_strwidth($titulo, 'UTF-8'),
+        $cabecalho
+    );
+
+    // Amplia cada coluna até caber o maior conteúdo encontrado.
+    foreach ($linhas as $linha) {
+        foreach ($linha as $indice => $valor) {
+            $larguras[$indice] = max(
+                $larguras[$indice],
+                mb_strwidth($valor, 'UTF-8')
+            );
+        }
+    }
+
+    $divisoria = montarDivisoria($larguras);
+
+    echo $divisoria;
+    imprimirLinhaTabela($cabecalho, $larguras);
+    echo $divisoria;
+
+    foreach ($linhas as $linha) {
+        imprimirLinhaTabela($linha, $larguras);
+    }
+
+    echo $divisoria;
+}
+
+/**
+ * Reutiliza a tabela para exibir um único pedido na opção de busca.
  *
  * @param array<string, mixed> $pedido
  */
 function imprimirPedido(array $pedido): void
 {
-    $total = calcularTotalPedido($pedido);
-
-    if($total === false) {
-        echo message_error('não foi possível calcular o total do pedido.');
-        return;
-    }
-
-    $status = StatusPedido::tryFrom($pedido['status'] ?? '');
-
-    $precoFormatado = formatarMoeda($pedido['preco']);
-    $totalFormatado = formatarMoeda($total);
-
-    echo sprintf(
-        "#%d | Cliente: %s | Produto: %s | Qtd: %d | Unit.: %s | Total: %s | Status: %s\n",
-        $pedido['id'],
-        $pedido['cliente'],
-        $pedido['produto'],
-        $pedido['quantidade'],
-        $precoFormatado,
-        $totalFormatado,
-        $status?->label() ?? 'Inválido'
-    );
+    imprimirTabelaPedidos([$pedido]);
 }
 
 /**
@@ -368,10 +463,14 @@ function cadastrarPedido(array &$pedidos): void
             echo message_error('Informe um preço válido maior que zero.');
         } elseif ($preco === null) {
             echo message_error('O valor informado excede o limite permitido.');
+        } elseif ($preco > intdiv(PHP_INT_MAX, $quantidade)) {
+            // Mesmo um preço válido pode gerar overflow ao multiplicar.
+            echo message_error('O total do pedido excede o limite permitido.');
+            $preco = false;
         } else {
             echo "Preço válido: {$preco} centavos.\n";
         }
-    } while ($preco === false);
+    } while ($preco === false || $preco === null);
 
     $pedido = [
         'id'         => gerarProximoId($pedidos),
@@ -387,18 +486,16 @@ function cadastrarPedido(array &$pedidos): void
     echo "\nPedido #{$pedido['id']} cadastrado com sucesso!\n";
 }
 
+/**
+ * Lista todos os pedidos cadastrados em formato de tabela dinâmica.
+ */
 function listarPedidos(array $pedidos): void
 {
-    echo "\n--- Listar Pedidos ---\n";
+    echo "\n--- Listar Pedidos ---\n\n";
 
-    if(empty($pedidos)) {
-        echo "\nNenhum pedido cadastrado.\n";
-        return;
-    }
+    imprimirTabelaPedidos($pedidos);
 
-    foreach ($pedidos as $pedido) {
-        imprimirPedido($pedido);
-    }
+    echo "\nTotal de registros: " . count($pedidos) . "\n";
 }
 
 /**
@@ -432,27 +529,42 @@ function exibirRelatorio(array $pedidos): void
     $pendentes = 0;
     $finalizados = 0;
     $cancelados = 0;
-    $faturamento = 0.0;
-    $valor_pendente = 0.0;
+
+    // Acumuladores inteiros: todos os valores estão em centavos.
+    $faturamento = 0;
+    $valorPendente = 0;
 
     foreach ($pedidos as $pedido) {
         $status = StatusPedido::tryFrom((string) ($pedido['status'] ?? ''));
         $total = calcularTotalPedido($pedido);
 
-        match ($status) {
-            StatusPedido::PENDENTE => (function () use (&$pendentes, &$valor_pendente, $total): void {
-                $pendentes++;
-                $valor_pendente += $total;
-            })(),
-            StatusPedido::FINALIZADO => (function () use (&$finalizados, &$faturamento, $total): void {
-                $finalizados++;
-                $faturamento += $total;
-            })(),
-            StatusPedido::CANCELADO => (function () use (&$cancelados): void {
-                $cancelados++;
-            })(),
-            null => null,
-        };
+        // Não apresenta um relatório incompleto como se fosse válido.
+        if ($status === null || $total === false) {
+            echo message_error('Existem pedidos com dados inválidos.');
+            return;
+        }
+
+        if ($status === StatusPedido::PENDENTE) {
+            // Evita overflow antes de acumular o total.
+            if ($total > PHP_INT_MAX - $valorPendente) {
+                echo message_error('Limite do valor pendente excedido.');
+                return;
+            }
+
+            $pendentes++;
+            $valorPendente += $total;
+        } elseif ($status === StatusPedido::FINALIZADO) {
+            if ($total > PHP_INT_MAX - $faturamento) {
+                echo message_error('Limite do faturamento excedido.');
+                return;
+            }
+
+            $finalizados++;
+            $faturamento += $total;
+        } elseif ($status === StatusPedido::CANCELADO) {
+            // Pedidos cancelados não entram nos valores financeiros.
+            $cancelados++;
+        }
     }
 
     echo "\n===== RELATÓRIO DE PEDIDOS =====\n\n";
@@ -460,8 +572,8 @@ function exibirRelatorio(array $pedidos): void
     echo "Pedidos pendentes: {$pendentes}\n";
     echo "Pedidos finalizados: {$finalizados}\n";
     echo "Pedidos cancelados: {$cancelados}\n\n";
-    echo "Faturamento: R$ " . number_format($faturamento, 2, ',', '.') . "\n";
-    echo "Valor pendente: R$ " . number_format($valor_pendente, 2, ',', '.') . "\n";
+    echo "Faturamento: " . formatarMoeda($faturamento) . "\n";
+    echo "Valor pendente: " . formatarMoeda($valorPendente) . "\n";
 }
 
 /**
@@ -478,4 +590,3 @@ function exibirMenu(): void
     echo "6 - Exibir relatório\n";
     echo "0 - Sair\n\n";
 }
-
