@@ -61,26 +61,53 @@ function validarQuantidade(string $quantidade): int|false
 }
 
 /**
- * Valida o preço como número válido (float/int) maior que zero.
+ * Valida e converte um preço monetário para centavos,
+ * sem utilizar números de ponto flutuante (float).
+ * @param string $preco Valor monetário informado pelo usuário.
  *
- * @param string $preco
- * @return float|false
+ * @return int|false|null
+ *         int   - Preço válido convertido em centavos.
+ *         false - Formato inválido ou preço menor ou igual a zero.
+ *         null  - Valor excede o limite de um inteiro.
  */
-function validarPreco(string $preco): float|false
+function validarPrecoCentavos(string $preco): int|false|null
 {
-    $normalizado = str_replace(',', '.', trim($preco));
+    $valorLimpo = trim($preco);
 
-    if ($normalizado === '' || !is_numeric($normalizado)) {
-        return false;
-    }
+    if ( $valorLimpo === '') return false;
 
-    $valor = (float) $normalizado;
+    $formatoSimples = '/\A[0-9]+(?:[.,][0-9]{1,2})?\z/';
 
-    if (!is_finite($valor) || $valor <= 0) {
-        return false;
-    }
+    $formatoBrasileiro = '/\A[0-9]{1,3}(?:\.[0-9]{3})+(?:,[0-9]{1,2})?\z/';
 
-    return $valor;
+    if(preg_match($formatoBrasileiro, $valorLimpo) === 1) $valorLimpo = str_replace('.', '', $valorLimpo); elseif (preg_match($formatoSimples, $valorLimpo) !== 1) return false;
+
+    $valorLimpo = str_replace(',', '.', $valorLimpo);
+
+    [$reais, $centavos] = array_pad(
+        explode('.', $valorLimpo, 2),
+        2,
+        '0'
+    );
+
+    $centavos = str_pad($centavos, 2, '0', STR_PAD_RIGHT);
+
+    $centavosInt = (int) $centavos;
+
+    $reais = ltrim($reais, '0');
+
+    $reais = $reais === '' ? '0' : $reais;
+
+
+    $reaisInt = filter_var($reais, FILTER_VALIDATE_INT);
+
+    if($reaisInt === false) return null;
+
+    if($reaisInt > intdiv(PHP_INT_MAX - $centavosInt, 100)) return null;
+
+    $totalCentavos = ($reaisInt * 100) + $centavosInt;
+
+    return $totalCentavos > 0 ? $totalCentavos : false;
 }
 
 /**
@@ -268,10 +295,14 @@ function cadastrarPedido(array &$pedidos): void
             return;
         }
 
-        $preco = validarPreco($precoEntrada);
+        $preco = validarPrecoCentavos($precoEntrada);
 
         if ($preco === false) {
-            echo message_error('Informe um preço numérico maior que zero.');
+            echo message_error('Informe um preço válido maior que zero.');
+        } elseif ($preco === null) {
+            echo message_error('O valor informado excede o limite permitido.');
+        } else {
+            echo "Preço válido: {$preco} centavos.\n";
         }
     } while ($preco === false);
 
