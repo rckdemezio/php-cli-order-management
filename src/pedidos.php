@@ -111,6 +111,54 @@ function validarPrecoCentavos(string $preco): int|false|null
 }
 
 /**
+ * Formata um valor em centavos como moeda brasileira (BRL).
+ *
+ * Converte um inteiro representando centavos para uma string
+ * no padrão brasileiro: "R$ 1.234,56".
+ *
+ * O uso de inteiros (centavos) evita erros de precisão de ponto
+ * flutuante no cálculo. A conversão é feita com `intdiv` e `%`,
+ * garantindo que o valor seja dividido exatamente em reais e centavos.
+ *
+ * Exemplos:
+ *   formatarMoeda(0);        // "R$ 0,00"
+ *   formatarMoeda(5);        // "R$ 0,05"
+ *   formatarMoeda(123);      // "R$ 1,23"
+ *   formatarMoeda(123456);   // "R$ 1.234,56"
+ *   formatarMoeda(100000000);// "R$ 1.000.000,00"
+ *
+ * @param int $value Valor em centavos (mínimo 0). Valores negativos
+ *                   não são suportados por esta implementação.
+ *
+ * @return string Valor formatado no padrão "R$ 1.234,56",
+ *                com ponto como separador de milhar e vírgula
+ *                como separador decimal.
+ *
+ * @see https://www.php.net/manual/pt_BR/function.intdiv.php
+ * @see https://www.php.net/manual/pt_BR/function.str-pad.php
+ */
+function formatarMoeda(int $value): string
+{
+    $reais = intdiv($value, 100);
+    $centavos = $value % 100;
+
+    $reaisFormatado = preg_replace(
+        '/\B(?=(\d{3})+(?!\d))/',
+        '.',
+        (string) $reais
+    );
+
+    $centavosFormatado = str_pad(
+        (string) $centavos,
+        2,
+        '0',
+        STR_PAD_LEFT
+    );
+
+    return "R$ {$reaisFormatado},{$centavosFormatado}";
+}
+
+/**
  * Lendo uma linha do terminal removendo quebras de linha externas. Evitando chamada direta do readline.
  *
  * @param string $entrada
@@ -137,13 +185,25 @@ function gerarProximoId(array $pedidos, string|int $chave = 'id'): int
 }
 
 /**
- * Calcula o valor total de um pedido (quantidade * preço).
+ * Calcula o total de um pedido em centavos.
  *
  * @param array<string, mixed> $pedido
+ * @return int|false Total em centavos ou false em caso de erro.
  */
-function calcularTotalPedido(array $pedido): float
+function calcularTotalPedido(array $pedido): int|false
 {
-    return (int) $pedido['quantidade'] * (float) $pedido['preco'];
+
+    $preco = $pedido['preco'] ?? null;
+    $quantidade = $pedido['quantidade'] ?? null;
+
+    if(!is_int($preco) || !is_int($quantidade)) return false;
+
+    if($preco <= 0 || $quantidade <= 0) return false;
+
+
+    if($preco > intdiv(PHP_INT_MAX, $quantidade)) return false;
+
+    return $preco * $quantidade;
 }
 
 /**
@@ -199,18 +259,25 @@ function imprimirPedido(array $pedido): void
 {
     $total = calcularTotalPedido($pedido);
 
-    $precoFmt = number_format((float) $pedido['preco'], 2, ',', '.');
-    $totalFmt = number_format($total, 2, ',', '.');
+    if($total === false) {
+        echo message_error('não foi possível calcular o total do pedido.');
+        return;
+    }
+
+    $status = StatusPedido::tryFrom($pedido['status'] ?? '');
+
+    $precoFormatado = formatarMoeda($pedido['preco']);
+    $totalFormatado = formatarMoeda($total);
 
     echo sprintf(
-        "#%d | Cliente: %s | Produto: %s | Qtd: %d | Unit.: R$ %s | Total: R$ %s | Status: %s\n",
+        "#%d | Cliente: %s | Produto: %s | Qtd: %d | Unit.: %s | Total: %s | Status: %s\n",
         $pedido['id'],
         $pedido['cliente'],
         $pedido['produto'],
         $pedido['quantidade'],
-        $precoFmt,
-        $totalFmt,
-        $pedido['status']
+        $precoFormatado,
+        $totalFormatado,
+        $status?->label() ?? 'Inválido'
     );
 }
 
