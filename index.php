@@ -5,16 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/src/pedidos.php';
 
 
-$pedidos = [
-    [
-        'id' => 1,
-        'cliente' => 'João',
-        'produto' => 'Teclado',
-        'quantidade' => 2,
-        'preco' => 150.00,
-        'status' => 'pendente',
-    ]
-];
+$pedidos = [];
 $continuar = true;
 
 do {
