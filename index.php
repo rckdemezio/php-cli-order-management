@@ -6,16 +6,7 @@ require_once __DIR__ . '/src/pedidos.php';
 
 
 
-$pedidos = [
-    [
-        'id' => 1,
-        'cliente' => 'João',
-        'produto' => 'Teclado',
-        'quantidade' => 3,
-        'preco' => 15000,
-        'status' => StatusPedido::PENDENTE->value,
-    ]
-];
+$pedidos = [];
 $continuar = true;
 
 do {
